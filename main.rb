@@ -7,14 +7,6 @@ def get_env_variable(key)
 	return (ENV[key] == nil || ENV[key] == "") ? nil : ENV[key]
 end
 
-platform_type = get_env_variable("AC_PLATFORM_TYPE") || abort('Missing AC_PLATFORM_TYPE variable.')
-repo_path = get_env_variable("AC_REPOSITORY_DIR") || abort('Missing repository path.')
-env_var_path = get_env_variable("AC_ENV_FILE_PATH") || abort('Missing environment variable path.')
-temporary_path = get_env_variable("AC_TEMP_DIR") || abort('Missing temporary path.')
-
-build_gradle_files=["build.gradle", "build.gradle.kts"]
-settings_gradle_files=["settings.gradle", "settings.gradle.kts"]
-
 def get_build_gradle_path(module_path, build_files)
     build_files.each do |elem|
         absPath="#{module_path}/#{elem}"
@@ -119,12 +111,14 @@ def get_build_variants(repo_path, aModule)
 end
 
 def trim_to_relative_path(repo_path, absPath )
+    raise "trim_to_relative_path: expected an absolute path, got nil" if absPath.nil?
     return absPath.gsub("#{repo_path}",".")
 end
 
 def get_module_with_variants(repo_path, settings_files, build_gradle_files, platform_type)
     result = {}
     module_variant_arr = []
+    raise "get_module_with_variants: expected a platform type, got nil" if platform_type.nil?
     all_projects = find_projects_root_path(repo_path, settings_files)
 
     if platform_type.downcase.eql? "reactnative"
@@ -146,14 +140,24 @@ def get_module_with_variants(repo_path, settings_files, build_gradle_files, plat
     return result
 end
 
-variants = get_module_with_variants(repo_path, settings_gradle_files, build_gradle_files, platform_type)
+if __FILE__ == $PROGRAM_NAME
+    platform_type = get_env_variable("AC_PLATFORM_TYPE") || abort('Missing AC_PLATFORM_TYPE variable.')
+    repo_path = get_env_variable("AC_REPOSITORY_DIR") || abort('Missing repository path.')
+    env_var_path = get_env_variable("AC_ENV_FILE_PATH") || abort('Missing environment variable path.')
+    temporary_path = get_env_variable("AC_TEMP_DIR") || abort('Missing temporary path.')
 
-output_path = "#{temporary_path}/metadata.json"
-File.open("#{output_path}", "w") { |file| file.write(variants.to_json) }
+    build_gradle_files=["build.gradle", "build.gradle.kts"]
+    settings_gradle_files=["settings.gradle", "settings.gradle.kts"]
 
-# Write Environment Variable
-open(env_var_path, 'a') { |f|
-  f.puts "AC_METADATA_OUTPUT_PATH=#{output_path}"
-}
+    variants = get_module_with_variants(repo_path, settings_gradle_files, build_gradle_files, platform_type)
 
-exit 0
+    output_path = "#{temporary_path}/metadata.json"
+    File.open("#{output_path}", "w") { |file| file.write(variants.to_json) }
+
+    # Write Environment Variable
+    open(env_var_path, 'a') { |f|
+      f.puts "AC_METADATA_OUTPUT_PATH=#{output_path}"
+    }
+
+    exit 0
+end
